@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Global Styles ─────────────────────────────────────── */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #4338ca #1e1b4b;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #1e1b4b;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #4338ca;
+  border-radius: 3px;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #030712;
+  overflow-x: hidden;
+}
+
+/* ─── Graph Styles ──────────────────────────────────────── */
+
+.graph-container {
+  background: radial-gradient(ellipse at center, #0f172a 0%, #030712 70%);
+}
+
+.node-label {
+  font-size: 10px;
+  fill: #e2e8f0;
+  pointer-events: none;
+  text-anchor: middle;
+}
+
+.edge-line {
+  stroke-opacity: 0.3;
+  transition: stroke-opacity 0.2s;
+}
+
+.edge-line:hover {
+  stroke-opacity: 0.8;
+}
+
+/* ─── Glow effects ──────────────────────────────────────── */
+
+.glow-card {
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  background: rgba(15, 23, 42, 0.8);
+  backdrop-filter: blur(16px);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.glow-card:hover {
+  border-color: rgba(99, 102, 241, 0.4);
+  box-shadow: 0 0 30px rgba(99, 102, 241, 0.1);
+}
+
+/* ─── View transitions ───────────────────────────────────── */
+
+main > div {
+  will-change: auto;
+}
+
+/* Reduce layout thrashing on tab switch */
+.view-panel {
+  contain: layout style;
+}
+
+/* ─── Pulse dot ──────────────────────────────────────────── */
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.5); }
+}
+
+/* ─── Agent reasoning chain animation ────────────────────── */
+
+.reasoning-step {
+  animation: fadeSlideIn 0.3s ease-out forwards;
+  opacity: 0;
+}
+
+.reasoning-step:nth-child(1) { animation-delay: 0.1s; }
+.reasoning-step:nth-child(2) { animation-delay: 0.3s; }
+.reasoning-step:nth-child(3) { animation-delay: 0.5s; }
+.reasoning-step:nth-child(4) { animation-delay: 0.7s; }
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ─── Voice button pulse ─────────────────────────────────── */
+
+.voice-active {
+  animation: voicePulse 1s ease-in-out infinite;
+}
+
+@keyframes voicePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+  50% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+}
