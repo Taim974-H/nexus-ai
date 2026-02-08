@@ -13,19 +13,27 @@ import os
 from dotenv import load_dotenv
 load_dotenv()
 
-from database.db import init_db, get_db, Person, Team, Message, MessageRecipient, KnowledgeEntry, KnowledgeVersion, Conflict, AIAction
+from database.db import (
+    init_db, get_db, Person, Team, Message, MessageRecipient,
+    KnowledgeEntry, KnowledgeVersion, Conflict, AIAction,
+    ChiefDecision, EmailLog, TeamConnection, Badge, DatasetMeta
+)
 from models.schemas import (
     PersonCreate, PersonOut, MessageCreate, MessageOut,
     KnowledgeCreate, KnowledgeUpdate, KnowledgeOut, KnowledgeVersionOut,
     ConflictOut, AIActionOut, GraphData, DailyDigest,
-    AskQuestion, AskResponse
+    AskQuestion, AskResponse,
+    ChiefDecisionCreate, ChiefDecisionOut, CEOEmailRequest, EmailLogOut,
+    BadgeOut, TeamConnectionOut, DatasetMetaOut
 )
 from agents.memory import MemoryAgent
 from agents.critic import CriticAgent
 from agents.coordinator import CoordinatorAgent
 from agents.summarizer import SummarizerAgent
+from agents.chief import ChiefAgent
 from services.knowledge_graph import KnowledgeGraphService
 from services.openai_service import is_openai_available, get_model
+from services.gamification import GamificationEngine
 from seed_data import seed_database
 
 # ─── App Setup ────────────────────────────────────────────
@@ -440,6 +448,182 @@ def process_all_messages(db: Session = Depends(get_db)):
         "processed": len(results),
         "new_conflicts": conflicts
     }
+
+
+# ─── Chief Agent ─────────────────────────────────────────
+
+@app.get("/api/chief/dashboard")
+def chief_dashboard(db: Session = Depends(get_db)):
+    """Get the AI Chief of Staff command panel data."""
+    chief = ChiefAgent(db)
+    return chief.get_dashboard_data()
+
+
+@app.get("/api/chief/situation")
+def chief_situation(db: Session = Depends(get_db)):
+    """Get current organizational situation assessment."""
+    chief = ChiefAgent(db)
+    return chief.assess_situation()
+
+
+@app.post("/api/chief/decide")
+async def chief_decide(data: ChiefDecisionCreate, db: Session = Depends(get_db)):
+    """Have the Chief Agent make a decision."""
+    chief = ChiefAgent(db)
+    result = chief.make_decision(
+        title=data.title,
+        description=data.description,
+        category=data.category,
+        severity=data.severity
+    )
+    await broadcast({"type": "chief_decision", "decision": result})
+    return result
+
+
+@app.post("/api/chief/email")
+async def chief_handle_email(data: CEOEmailRequest, db: Session = Depends(get_db)):
+    """Process an email from the CEO."""
+    chief = ChiefAgent(db)
+    result = chief.handle_ceo_email(data.subject, data.body, data.from_addr)
+    await broadcast({"type": "ceo_email_processed", "result": result})
+    return result
+
+
+@app.post("/api/chief/health-check")
+async def chief_health_check(db: Session = Depends(get_db)):
+    """Run a proactive organizational health check."""
+    chief = ChiefAgent(db)
+    result = chief.run_health_check()
+    await broadcast({"type": "health_check", "result": result})
+    return result
+
+
+@app.get("/api/chief/decisions")
+def list_decisions(status: Optional[str] = None, db: Session = Depends(get_db)):
+    """List Chief Agent decisions."""
+    q = db.query(ChiefDecision)
+    if status:
+        q = q.filter(ChiefDecision.status == status)
+    decisions = q.order_by(ChiefDecision.created_at.desc()).limit(50).all()
+    return [
+        {
+            "id": d.id,
+            "title": d.title,
+            "description": d.description,
+            "category": d.category,
+            "severity": d.severity,
+            "status": d.status,
+            "requires_ceo_approval": d.requires_ceo_approval,
+            "ceo_notified": d.ceo_notified,
+            "ceo_response": d.ceo_response,
+            "auto_actions_taken": d.auto_actions_taken,
+            "created_at": d.created_at.isoformat() if d.created_at else None,
+            "resolved_at": d.resolved_at.isoformat() if d.resolved_at else None,
+        }
+        for d in decisions
+    ]
+
+
+# ─── Gamification ────────────────────────────────────────
+
+@app.get("/api/gamification/leaderboard")
+def gamification_leaderboard(period: str = "all_time", limit: int = 20, db: Session = Depends(get_db)):
+    """Get the player leaderboard."""
+    engine = GamificationEngine(db)
+    return engine.get_leaderboard(period=period, limit=limit)
+
+
+@app.get("/api/gamification/team-leaderboard")
+def gamification_team_leaderboard(db: Session = Depends(get_db)):
+    """Get team-level gamification stats."""
+    engine = GamificationEngine(db)
+    return engine.get_team_leaderboard()
+
+
+@app.get("/api/gamification/badges")
+def gamification_badges(db: Session = Depends(get_db)):
+    """Get the full badge catalog."""
+    engine = GamificationEngine(db)
+    return engine.get_badges_catalog()
+
+
+@app.get("/api/gamification/person/{person_id}/stats")
+def gamification_person_stats(person_id: int, db: Session = Depends(get_db)):
+    """Get gamification stats for a specific person."""
+    engine = GamificationEngine(db)
+    stats = engine.get_person_stats(person_id)
+    if not stats:
+        raise HTTPException(status_code=404, detail="Person not found")
+    return stats
+
+
+@app.post("/api/gamification/recalculate")
+def gamification_recalculate(db: Session = Depends(get_db)):
+    """Recalculate all XP from actual activity counts."""
+    engine = GamificationEngine(db)
+    return engine.recalculate_all_xp()
+
+
+# ─── Email Logs ──────────────────────────────────────────
+
+@app.get("/api/email-logs")
+def list_email_logs(limit: int = 50, db: Session = Depends(get_db)):
+    """Get email communication history."""
+    logs = db.query(EmailLog).order_by(EmailLog.created_at.desc()).limit(limit).all()
+    return [
+        {
+            "id": l.id,
+            "direction": l.direction,
+            "from_addr": l.from_addr,
+            "to_addr": l.to_addr,
+            "subject": l.subject,
+            "body": l.body,
+            "status": l.status,
+            "missing_fields": l.missing_fields,
+            "stat_request_type": l.stat_request_type,
+            "created_at": l.created_at.isoformat() if l.created_at else None,
+        }
+        for l in logs
+    ]
+
+
+# ─── Team Connections ────────────────────────────────────
+
+@app.get("/api/team-connections")
+def list_team_connections(db: Session = Depends(get_db)):
+    """Get inter-team connection data."""
+    connections = db.query(TeamConnection).all()
+    return [
+        {
+            "id": c.id,
+            "source_team": c.source_team,
+            "target_team": c.target_team,
+            "connection_type": c.connection_type,
+            "strength": c.strength,
+            "message_count": c.message_count,
+            "last_updated": c.last_updated.isoformat() if c.last_updated else None,
+        }
+        for c in connections
+    ]
+
+
+# ─── Datasets ────────────────────────────────────────────
+
+@app.get("/api/datasets")
+def list_datasets(db: Session = Depends(get_db)):
+    """Get metadata about loaded datasets."""
+    datasets = db.query(DatasetMeta).order_by(DatasetMeta.loaded_at.desc()).all()
+    return [
+        {
+            "id": d.id,
+            "name": d.name,
+            "source": d.name,  # name is the source identifier
+            "loaded_at": d.loaded_at.isoformat() if d.loaded_at else None,
+            "record_count": d.record_count,
+            "description": d.description,
+        }
+        for d in datasets
+    ]
 
 
 if __name__ == "__main__":

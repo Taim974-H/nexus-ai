@@ -7,6 +7,9 @@ import { SourceOfTruth } from './components/SourceOfTruth';
 import { CommunicationFlow } from './components/CommunicationFlow';
 import { ConflictDetection } from './components/ConflictDetection';
 import { AIAssistant } from './components/AIAssistant';
+import { Gamification } from './components/Gamification';
+import { EmailLog } from './components/EmailLog';
+import { TeamConnections } from './components/TeamConnections';
 import type { ViewType } from './types';
 import { api } from './api/client';
 
@@ -14,7 +17,6 @@ export default function App() {
   const [currentView, setCurrentView] = useState<ViewType>('dashboard');
   const [openaiStatus, setOpenaiStatus] = useState<boolean>(false);
 
-  // Check backend health + OpenAI status on mount
   useEffect(() => {
     api.health().then((h: any) => {
       setOpenaiStatus(h.openai_connected ?? false);
@@ -25,8 +27,6 @@ export default function App() {
     setCurrentView(view);
   }, []);
 
-  // Memoize views so they don't fully re-render on every tab switch
-  // Only the active view renders; others stay in DOM but hidden (CSS-based)
   const views = useMemo(() => [
     { id: 'dashboard' as ViewType, component: <Dashboard onNavigate={handleNavigate} /> },
     { id: 'graph' as ViewType, component: <KnowledgeGraphView /> },
@@ -35,6 +35,9 @@ export default function App() {
     { id: 'flow' as ViewType, component: <CommunicationFlow /> },
     { id: 'conflicts' as ViewType, component: <ConflictDetection /> },
     { id: 'assistant' as ViewType, component: <AIAssistant /> },
+    { id: 'gamification' as ViewType, component: <Gamification /> },
+    { id: 'email-log' as ViewType, component: <EmailLog /> },
+    { id: 'team-connections' as ViewType, component: <TeamConnections /> },
   ], [handleNavigate]);
 
   return (

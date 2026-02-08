@@ -1,96 +1,300 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Unbounded:wght@400;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ─── Global Styles ─────────────────────────────────────── */
+/* Global theme */
+:root {
+  --bg: #f4f0e8;
+  --bg-2: #ebe5d9;
+  --panel: #ffffff;
+  --panel-muted: #f4efe6;
+  --ink: #0a0f1a;
+  --ink-muted: #3e4a5c;
+  --ink-faint: #6b7280;
+  --accent: #0d9488;
+  --accent-strong: #0f766e;
+  --accent-warm: #e5a118;
+  --accent-hot: #e06520;
+  --border: #d9d1c4;
+  --shadow: rgba(10, 15, 26, 0.06);
+  --shadow-strong: rgba(10, 15, 26, 0.14);
+}
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #4338ca #1e1b4b;
+  scrollbar-color: var(--accent-strong) var(--bg-2);
 }
 
 *::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 
 *::-webkit-scrollbar-track {
-  background: #1e1b4b;
+  background: var(--bg-2);
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #4338ca;
-  border-radius: 3px;
+  background-color: var(--accent-strong);
+  border-radius: 6px;
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: #030712;
+  font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* ─── Graph Styles ──────────────────────────────────────── */
+.font-display {
+  font-family: 'Unbounded', 'Space Grotesk', sans-serif;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.font-body {
+  font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ─── App Shell ─────────────────────────────────────── */
+
+.app-shell {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 5% 5%, rgba(13, 148, 136, 0.12), transparent 50%),
+    radial-gradient(ellipse at 90% 8%, rgba(229, 161, 24, 0.10), transparent 40%),
+    radial-gradient(ellipse at 50% 95%, rgba(13, 148, 136, 0.06), transparent 40%),
+    linear-gradient(170deg, var(--bg) 40%, var(--bg-2));
+}
+
+.app-shell::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background:
+    repeating-linear-gradient(90deg, rgba(10, 15, 26, 0.025) 0px, rgba(10, 15, 26, 0.025) 1px, transparent 1px, transparent 40px),
+    repeating-linear-gradient(0deg, rgba(10, 15, 26, 0.025) 0px, rgba(10, 15, 26, 0.025) 1px, transparent 1px, transparent 40px);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.app-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 70% 85%, rgba(13, 148, 136, 0.08), transparent 55%);
+  pointer-events: none;
+}
+
+.app-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ─── Navigation Rail ───────────────────────────────── */
+
+.side-rail {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(244, 239, 230, 0.95));
+  border-right: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+}
+
+.brand-orb {
+  background:
+    radial-gradient(circle at 25% 25%, #ffffff 0%, #0d9488 50%, #065f56 100%);
+  box-shadow:
+    0 8px 24px rgba(13, 148, 136, 0.3),
+    0 2px 6px rgba(13, 148, 136, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.nav-pill {
+  border: 1px solid transparent;
+  color: var(--ink-muted);
+  transition: all 0.15s ease;
+  font-size: 13px;
+}
+
+.nav-pill:hover {
+  background: rgba(13, 148, 136, 0.06);
+  color: var(--ink);
+  border-color: rgba(13, 148, 136, 0.15);
+}
+
+.nav-pill.active {
+  background: rgba(13, 148, 136, 0.12);
+  color: var(--accent-strong);
+  border-color: rgba(13, 148, 136, 0.3);
+  box-shadow:
+    0 4px 16px rgba(13, 148, 136, 0.12),
+    inset 0 0 0 1px rgba(13, 148, 136, 0.08);
+  font-weight: 600;
+}
+
+/* ─── UI Primitives ─────────────────────────────────── */
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel-muted);
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color: #ffffff;
+  border: 1px solid rgba(13, 148, 136, 0.5);
+  box-shadow:
+    0 6px 20px rgba(13, 148, 136, 0.25),
+    0 2px 4px rgba(13, 148, 136, 0.15);
+  transition: all 0.15s ease;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, var(--accent-strong), #065f56);
+  transform: translateY(-1px);
+  box-shadow:
+    0 8px 24px rgba(13, 148, 136, 0.3),
+    0 2px 4px rgba(13, 148, 136, 0.2);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  transition: all 0.15s ease;
+}
+
+.btn-ghost:hover {
+  border-color: rgba(13, 148, 136, 0.35);
+  color: var(--accent-strong);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+/* ─── Card System ───────────────────────────────────── */
+
+.glow-card {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  box-shadow:
+    0 1px 3px var(--shadow),
+    0 8px 24px var(--shadow);
+  backdrop-filter: blur(6px);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.glow-card:hover {
+  border-color: rgba(13, 148, 136, 0.25);
+  box-shadow:
+    0 2px 6px var(--shadow),
+    0 12px 32px var(--shadow-strong);
+  transform: translateY(-1px);
+}
+
+.ink-card {
+  border: 1px solid rgba(30, 41, 59, 0.8);
+  background: linear-gradient(145deg, #0f172a 0%, #131c2e 50%, #0f172a 100%);
+  color: #f1f5f9;
+  box-shadow:
+    0 16px 40px rgba(10, 15, 26, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.ink-card .muted {
+  color: rgba(203, 213, 225, 0.7);
+}
+
+.signal-card {
+  border: 1px dashed rgba(10, 15, 26, 0.15);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(244, 239, 230, 0.92));
+  transition: all 0.15s ease;
+}
+
+.signal-card:hover {
+  border-color: rgba(13, 148, 136, 0.3);
+  border-style: solid;
+  background: rgba(255, 255, 255, 0.95);
+}
+
+/* ─── Typography ────────────────────────────────────── */
+
+.kicker {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+
+/* ─── Graph / Visualization ─────────────────────────── */
 
 .graph-container {
-  background: radial-gradient(ellipse at center, #0f172a 0%, #030712 70%);
+  background:
+    radial-gradient(circle at 20% 20%, rgba(13, 148, 136, 0.08), transparent 50%),
+    radial-gradient(circle at 80% 35%, rgba(229, 161, 24, 0.06), transparent 45%),
+    linear-gradient(180deg, #ffffff, #f5f0e7);
 }
 
 .node-label {
+  font-family: 'Space Grotesk', sans-serif;
   font-size: 10px;
-  fill: #e2e8f0;
+  font-weight: 500;
+  fill: #1e293b;
   pointer-events: none;
   text-anchor: middle;
 }
 
 .edge-line {
   stroke-opacity: 0.3;
-  transition: stroke-opacity 0.2s;
+  transition: stroke-opacity 0.15s;
 }
 
 .edge-line:hover {
-  stroke-opacity: 0.8;
+  stroke-opacity: 0.75;
 }
-
-/* ─── Glow effects ──────────────────────────────────────── */
-
-.glow-card {
-  border: 1px solid rgba(99, 102, 241, 0.2);
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(16px);
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.glow-card:hover {
-  border-color: rgba(99, 102, 241, 0.4);
-  box-shadow: 0 0 30px rgba(99, 102, 241, 0.1);
-}
-
-/* ─── View transitions ───────────────────────────────────── */
 
 main > div {
   will-change: auto;
 }
 
-/* Reduce layout thrashing on tab switch */
 .view-panel {
   contain: layout style;
 }
 
-/* ─── Pulse dot ──────────────────────────────────────────── */
+/* ─── Animations ────────────────────────────────────── */
 
 .pulse-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #22c55e;
-  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  background: var(--accent);
+  animation: pulse-ring 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 @keyframes pulse-ring {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.5; transform: scale(1.5); }
+  50% { opacity: 0.4; transform: scale(1.6); }
 }
-
-/* ─── Agent reasoning chain animation ────────────────────── */
 
 .reasoning-step {
   animation: fadeSlideIn 0.3s ease-out forwards;
@@ -98,14 +302,14 @@ main > div {
 }
 
 .reasoning-step:nth-child(1) { animation-delay: 0.1s; }
-.reasoning-step:nth-child(2) { animation-delay: 0.3s; }
-.reasoning-step:nth-child(3) { animation-delay: 0.5s; }
-.reasoning-step:nth-child(4) { animation-delay: 0.7s; }
+.reasoning-step:nth-child(2) { animation-delay: 0.25s; }
+.reasoning-step:nth-child(3) { animation-delay: 0.4s; }
+.reasoning-step:nth-child(4) { animation-delay: 0.55s; }
 
 @keyframes fadeSlideIn {
   from {
     opacity: 0;
-    transform: translateX(-10px);
+    transform: translateX(-8px);
   }
   to {
     opacity: 1;
@@ -113,7 +317,20 @@ main > div {
   }
 }
 
-/* ─── Voice button pulse ─────────────────────────────────── */
+.reveal {
+  animation: riseIn 0.5s ease-out both;
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
 .voice-active {
   animation: voicePulse 1s ease-in-out infinite;
@@ -121,5 +338,25 @@ main > div {
 
 @keyframes voicePulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-  50% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+  50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+}
+
+/* ─── Gamification Flair ────────────────────────────── */
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes trophy-bounce {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
+}
+
+/* ─── Custom selections ─────────────────────────────── */
+
+::selection {
+  background: rgba(13, 148, 136, 0.2);
+  color: var(--ink);
 }

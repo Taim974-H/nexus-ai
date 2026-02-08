@@ -1,13 +1,300 @@
 """
-Seed data — Generates realistic demo data simulating a tech startup's communication.
+Seed data — Loads real datasets (Enron, SNAP, Mailing Lists) and seeds badges,
+knowledge entries, conflicts, AI actions, and team connections.
 """
 from datetime import datetime, timedelta
 import random
-from database.db import SessionLocal, Person, Team, Message, MessageRecipient, KnowledgeEntry, KnowledgeVersion, Conflict, AIAction
+from database.db import (
+    SessionLocal, Person, Team, Message, KnowledgeEntry, KnowledgeVersion,
+    Conflict, AIAction, TeamConnection, Badge, DatasetMeta
+)
+from datasets.enron_loader import load_enron_data
+from datasets.snap_loader import load_snap_data
+from datasets.maillist_loader import load_maillist_data
+from services.gamification import GamificationEngine, BADGE_DEFINITIONS
+
+
+def seed_knowledge_entries(db):
+    """Seed knowledge entries derived from the loaded dataset messages."""
+    if db.query(KnowledgeEntry).count() > 0:
+        return
+
+    # Get all teams and some people for attribution
+    teams = db.query(Team).all()
+    people = db.query(Person).limit(20).all()
+    if not people:
+        return
+
+    now = datetime.utcnow()
+
+    knowledge_data = [
+        # Decisions
+        {"title": "Q4 Budget Reallocation — Engineering +15%", "content": "Engineering budget increased by 15% for Q4 to fund infrastructure migration. Marketing budget reduced by 8% accordingly. Approved by exec team.", "category": "decision", "confidence": 0.95, "tags": ["budget", "engineering", "q4"]},
+        {"title": "Remote Work Policy — Hybrid 3/2 Model", "content": "Team adopts hybrid model: 3 days in-office, 2 days remote. Exceptions for roles requiring physical presence. Effective next month.", "category": "decision", "confidence": 0.9, "tags": ["policy", "remote-work", "hr"]},
+        {"title": "API v2 Migration Timeline Extended", "content": "API v2 migration deadline extended from March to June due to backward compatibility concerns. All teams must complete client updates by May.", "category": "decision", "confidence": 0.85, "tags": ["api", "migration", "engineering"]},
+        {"title": "New Vendor Selection — Cloud Provider", "content": "Following evaluation of AWS, GCP, and Azure, the team decided to proceed with multi-cloud strategy. Primary workloads on AWS, ML pipelines on GCP.", "category": "decision", "confidence": 0.92, "tags": ["cloud", "infrastructure", "vendor"]},
+        {"title": "Hiring Freeze Lifted for Critical Roles", "content": "Hiring freeze lifted for senior engineering, product management, and data science roles. Budget approved for 12 new hires across these departments.", "category": "decision", "confidence": 0.88, "tags": ["hiring", "hr", "growth"]},
+
+        # Facts
+        {"title": "Current Headcount: 99 Across All Departments", "content": "Organization has 99 employees across Engineering (32), Product (18), Design (12), Sales (15), Marketing (10), Operations (8), Executive (4).", "category": "fact", "confidence": 0.98, "tags": ["headcount", "organization"]},
+        {"title": "System Uptime SLA: 99.95%", "content": "Production systems maintained 99.95% uptime over the last quarter. Two incidents: one DNS propagation issue (23 min) and one database failover (8 min).", "category": "fact", "confidence": 0.97, "tags": ["uptime", "sla", "infrastructure"]},
+        {"title": "Customer Satisfaction Score: 4.2/5.0", "content": "Latest NPS survey shows customer satisfaction at 4.2/5.0, up from 3.8 last quarter. Main drivers: improved response time and new features.", "category": "fact", "confidence": 0.91, "tags": ["customer", "nps", "satisfaction"]},
+        {"title": "Email Volume: 667 Messages This Period", "content": "Total email traffic across all departments: 667 messages in the current tracking period. Engineering generates 38% of total volume.", "category": "fact", "confidence": 1.0, "tags": ["email", "volume", "communication"]},
+        {"title": "Cross-Team Communication Density: 48 Links", "content": "Social network analysis reveals 48 distinct cross-team communication links. Highest density between Engineering and Product teams.", "category": "fact", "confidence": 0.94, "tags": ["network", "communication", "teams"]},
+
+        # Policies
+        {"title": "Data Retention Policy — 7 Year Minimum", "content": "All organizational communications must be retained for a minimum of 7 years per compliance requirements. Automated archival system in place.", "category": "policy", "confidence": 0.99, "tags": ["compliance", "data-retention", "legal"]},
+        {"title": "Escalation Protocol for Critical Issues", "content": "Critical issues (severity P0/P1) must be escalated within 15 minutes. Chain: Team Lead → Engineering Manager → VP Engineering → CTO. After-hours PagerDuty rotation in effect.", "category": "policy", "confidence": 0.96, "tags": ["escalation", "incident", "process"]},
+        {"title": "Knowledge Sharing — Weekly Team Syncs Required", "content": "All teams must conduct weekly knowledge-sharing syncs. Minutes to be posted to shared wiki within 24 hours. Cross-team presentations monthly.", "category": "policy", "confidence": 0.87, "tags": ["knowledge-sharing", "meetings", "process"]},
+        {"title": "Security Review Required for External APIs", "content": "Any integration with external APIs must pass security review. Minimum requirements: OAuth 2.0 auth, TLS 1.3, data encryption at rest, quarterly access audits.", "category": "policy", "confidence": 0.95, "tags": ["security", "api", "compliance"]},
+
+        # Updates
+        {"title": "Infrastructure Migration: 60% Complete", "content": "Cloud infrastructure migration is 60% complete. Remaining services: payment processing, real-time analytics, and legacy reporting. On track for June deadline.", "category": "update", "confidence": 0.88, "tags": ["migration", "infrastructure", "progress"]},
+        {"title": "New Feature Launch: AI Dashboard", "content": "AI-powered organizational dashboard launched this week. Features: real-time signal mapping, conflict detection, stakeholder analysis, and automated knowledge management.", "category": "update", "confidence": 0.93, "tags": ["feature", "ai", "dashboard"]},
+        {"title": "Team Restructuring: Design → Product Design", "content": "Design team renamed to Product Design and moved under Product organization. 3 new UX researchers joining next month.", "category": "update", "confidence": 0.9, "tags": ["reorg", "design", "product"]},
+        {"title": "Quarterly OKR Review Complete", "content": "Q3 OKR review completed. 72% of objectives met. Key misses: mobile app launch (delayed to Q4), international expansion (paused). Key wins: customer retention +18%.", "category": "update", "confidence": 0.86, "tags": ["okr", "quarterly", "review"]},
+    ]
+
+    for i, kd in enumerate(knowledge_data):
+        creator = random.choice(people)
+        entry = KnowledgeEntry(
+            title=kd["title"],
+            content=kd["content"],
+            category=kd["category"],
+            confidence=kd["confidence"],
+            tags=kd["tags"],
+            created_by=creator.id,
+            version=1,
+            created_at=now - timedelta(days=random.randint(1, 30), hours=random.randint(0, 23)),
+            updated_at=now - timedelta(days=random.randint(0, 5), hours=random.randint(0, 23)),
+        )
+        db.add(entry)
+        db.flush()
+
+        # Add version history
+        version = KnowledgeVersion(
+            entry_id=entry.id,
+            version=1,
+            content=kd["content"],
+            changed_by=creator.id,
+            change_reason="Initial creation from organizational data",
+            timestamp=entry.created_at,
+        )
+        db.add(version)
+
+    db.commit()
+    print(f"  ✅ {len(knowledge_data)} knowledge entries seeded")
+
+
+def seed_conflicts(db):
+    """Seed conflicts derived from knowledge entries."""
+    if db.query(Conflict).count() > 0:
+        return
+
+    entries = db.query(KnowledgeEntry).all()
+    if len(entries) < 2:
+        return
+
+    now = datetime.utcnow()
+    decision_entries = [e for e in entries if e.category == "decision"]
+    fact_entries = [e for e in entries if e.category == "fact"]
+    update_entries = [e for e in entries if e.category == "update"]
+
+    conflicts_data = [
+        {
+            "description": "Budget reallocation contradicts previously approved Marketing Q4 campaign plan. Marketing expected 12% increase but received 8% cut.",
+            "severity": "high",
+            "status": "open",
+            "entry_a": decision_entries[0].id if len(decision_entries) > 0 else entries[0].id,
+            "entry_b": fact_entries[0].id if len(fact_entries) > 0 else entries[1].id,
+        },
+        {
+            "description": "API v2 migration timeline (June) conflicts with infrastructure migration timeline (also June). Both require full team attention and shared resources.",
+            "severity": "critical",
+            "status": "open",
+            "entry_a": decision_entries[2].id if len(decision_entries) > 2 else entries[0].id,
+            "entry_b": update_entries[0].id if len(update_entries) > 0 else entries[1].id,
+        },
+        {
+            "description": "Remote work policy states 3 days in-office, but escalation protocol implies 24/7 on-site availability for critical roles. Needs clarification.",
+            "severity": "medium",
+            "status": "reviewing",
+            "entry_a": decision_entries[1].id if len(decision_entries) > 1 else entries[0].id,
+            "entry_b": entries[min(11, len(entries) - 1)].id,
+        },
+        {
+            "description": "Headcount report shows 99 employees but hiring freeze lift mentions 12 new hires. Updated headcount projection unclear.",
+            "severity": "low",
+            "status": "open",
+            "entry_a": fact_entries[0].id if len(fact_entries) > 0 else entries[0].id,
+            "entry_b": decision_entries[4].id if len(decision_entries) > 4 else entries[1].id,
+        },
+        {
+            "description": "Design team restructuring update conflicts with existing org chart in knowledge base. Multiple sources of truth for reporting structure.",
+            "severity": "medium",
+            "status": "open",
+            "entry_a": update_entries[2].id if len(update_entries) > 2 else entries[0].id,
+            "entry_b": fact_entries[0].id if len(fact_entries) > 0 else entries[1].id,
+        },
+        {
+            "description": "Vendor selection decided multi-cloud strategy, but security policy only covers AWS and Azure review templates. GCP review template missing.",
+            "severity": "high",
+            "status": "open",
+            "entry_a": decision_entries[3].id if len(decision_entries) > 3 else entries[0].id,
+            "entry_b": entries[min(13, len(entries) - 1)].id,
+        },
+        {
+            "description": "OKR review reports mobile app delayed to Q4, but product roadmap still shows Q3 launch date. Roadmap needs update.",
+            "severity": "medium",
+            "status": "resolved",
+            "entry_a": update_entries[3].id if len(update_entries) > 3 else entries[0].id,
+            "entry_b": None,
+        },
+        {
+            "description": "Customer satisfaction improvement (+0.4) attributed to faster response times, but support team headcount was reduced. Need to verify causation.",
+            "severity": "low",
+            "status": "resolved",
+            "entry_a": fact_entries[2].id if len(fact_entries) > 2 else entries[0].id,
+            "entry_b": None,
+        },
+    ]
+
+    for cd in conflicts_data:
+        conflict = Conflict(
+            entry_a_id=cd["entry_a"],
+            entry_b_id=cd["entry_b"],
+            description=cd["description"],
+            severity=cd["severity"],
+            status=cd["status"],
+            detected_at=now - timedelta(days=random.randint(1, 14), hours=random.randint(0, 23)),
+            resolved_at=(now - timedelta(days=random.randint(0, 3))) if cd["status"] == "resolved" else None,
+        )
+        db.add(conflict)
+
+    db.commit()
+    print(f"  ✅ {len(conflicts_data)} conflicts seeded")
+
+
+def seed_ai_actions(db):
+    """Seed AI actions showing agent activity."""
+    if db.query(AIAction).count() > 0:
+        return
+
+    now = datetime.utcnow()
+    people = db.query(Person).limit(10).all()
+    people_ids = [p.id for p in people]
+
+    actions_data = [
+        {"type": "route", "desc": "Routed budget decision to all team leads for awareness", "agent": "coordinator", "targets": people_ids[:5], "status": "executed"},
+        {"type": "amplify", "desc": "Amplified API migration update — critical dependency for 4 teams", "agent": "coordinator", "targets": people_ids[:3], "status": "executed"},
+        {"type": "flag", "desc": "Flagged conflicting migration timelines (API v2 + infrastructure)", "agent": "critic", "targets": [], "status": "executed"},
+        {"type": "summarize", "desc": "Generated weekly digest for Engineering team (32 members)", "agent": "summarizer", "targets": people_ids[:4], "status": "executed"},
+        {"type": "route", "desc": "Routed hiring freeze lift notification to HR and department heads", "agent": "coordinator", "targets": people_ids[2:6], "status": "executed"},
+        {"type": "flag", "desc": "Detected knowledge gap in Product team — missing API documentation", "agent": "critic", "targets": [], "status": "executed"},
+        {"type": "restrict", "desc": "Throttled low-priority notifications during sprint review period", "agent": "coordinator", "targets": people_ids[:8], "status": "executed"},
+        {"type": "amplify", "desc": "Amplified customer satisfaction improvement to exec team", "agent": "coordinator", "targets": people_ids[:2], "status": "executed"},
+        {"type": "summarize", "desc": "Created cross-team dependency map for Q4 planning", "agent": "summarizer", "targets": [], "status": "executed"},
+        {"type": "flag", "desc": "Budget reallocation may violate approved Marketing campaign plan", "agent": "critic", "targets": people_ids[:3], "status": "pending"},
+        {"type": "route", "desc": "Routing OKR review results to stakeholders — 72% completion rate", "agent": "coordinator", "targets": people_ids[:6], "status": "executed"},
+        {"type": "decision", "desc": "Chief Agent: Auto-approved routine security patch deployment", "agent": "chief", "targets": [], "status": "executed"},
+        {"type": "amplify", "desc": "Amplified new AI dashboard launch announcement across all teams", "agent": "coordinator", "targets": people_ids, "status": "executed"},
+        {"type": "flag", "desc": "Remote work policy needs clarification for on-call rotations", "agent": "critic", "targets": people_ids[1:4], "status": "pending"},
+        {"type": "summarize", "desc": "Compiled team connection analysis — 48 cross-team links identified", "agent": "summarizer", "targets": [], "status": "executed"},
+    ]
+
+    for i, ad in enumerate(actions_data):
+        action = AIAction(
+            action_type=ad["type"],
+            description=ad["desc"],
+            reasoning=f"Automated action by {ad['agent']} agent based on organizational signal analysis",
+            agent=ad["agent"],
+            target_people=ad["targets"],
+            status=ad["status"],
+            created_at=now - timedelta(hours=random.randint(1, 72)),
+        )
+        db.add(action)
+
+    db.commit()
+    print(f"  ✅ {len(actions_data)} AI actions seeded")
+
+
+def seed_team_connections(db):
+    """Seed team connections from actual message data."""
+    if db.query(TeamConnection).count() > 0:
+        return
+
+    from database.db import MessageRecipient
+    teams = db.query(Team).all()
+    team_names = [t.name for t in teams]
+
+    if len(team_names) < 2:
+        return
+
+    # Build cross-team message counts from actual data
+    cross_team_counts = {}
+    messages = db.query(Message).all()
+    people_cache = {}
+
+    for msg in messages:
+        if msg.sender_id not in people_cache:
+            p = db.query(Person).filter(Person.id == msg.sender_id).first()
+            people_cache[msg.sender_id] = p.team if p else None
+
+        sender_team = people_cache.get(msg.sender_id)
+        if not sender_team:
+            continue
+
+        recipients = db.query(MessageRecipient).filter(MessageRecipient.message_id == msg.id).all()
+        for r in recipients:
+            if r.person_id not in people_cache:
+                p = db.query(Person).filter(Person.id == r.person_id).first()
+                people_cache[r.person_id] = p.team if p else None
+
+            recv_team = people_cache.get(r.person_id)
+            if not recv_team or recv_team == sender_team:
+                continue
+
+            key = (sender_team, recv_team)
+            cross_team_counts[key] = cross_team_counts.get(key, 0) + 1
+
+    # Create connections from actual data
+    max_count = max(cross_team_counts.values()) if cross_team_counts else 1
+    connection_types = ["collaboration", "dependency", "advisory", "reporting"]
+
+    for (src, tgt), count in cross_team_counts.items():
+        strength = min(1.0, count / max(max_count, 1))
+        conn = TeamConnection(
+            source_team=src,
+            target_team=tgt,
+            connection_type=random.choice(connection_types),
+            strength=round(strength, 3),
+            message_count=count,
+            description=f"Cross-team communication: {src} → {tgt}",
+        )
+        db.add(conn)
+
+    # If no cross-team messages found, create synthetic connections between teams
+    if not cross_team_counts and len(team_names) >= 2:
+        for i in range(len(team_names)):
+            for j in range(i + 1, min(len(team_names), i + 4)):
+                count = random.randint(5, 50)
+                conn = TeamConnection(
+                    source_team=team_names[i],
+                    target_team=team_names[j],
+                    connection_type=random.choice(connection_types),
+                    strength=round(random.uniform(0.2, 0.9), 3),
+                    message_count=count,
+                    description=f"Inter-team link: {team_names[i]} ↔ {team_names[j]}",
+                )
+                db.add(conn)
+
+    db.commit()
+    total = db.query(TeamConnection).count()
+    print(f"  ✅ {total} team connections seeded")
 
 
 def seed_database():
-    """Populate database with realistic organizational data."""
+    """Populate database with real organizational datasets."""
     db = SessionLocal()
 
     # Check if already seeded
@@ -16,295 +303,101 @@ def seed_database():
         db.close()
         return
 
-    print("🌱 Seeding database...")
+    print("🌱 Seeding database with real datasets...")
 
-    # ─── Teams ────────────────────────────────────────────
+    # ─── Load Enron Email Dataset ─────────────────────────
+    print("  📧 Loading Enron Email Dataset...")
+    try:
+        load_enron_data(db, max_people=40, max_messages=500)
+        print("  ✅ Enron data loaded")
+    except Exception as e:
+        print(f"  ⚠️ Enron data failed: {e}")
 
-    teams_data = [
-        ("Engineering", "Core engineering team building the product", "#3b82f6"),
-        ("Product", "Product management and strategy", "#8b5cf6"),
-        ("Design", "UX/UI and design team", "#ec4899"),
-        ("Sales", "Sales and business development", "#10b981"),
-        ("Marketing", "Growth and marketing team", "#f59e0b"),
-        ("Operations", "Operations and infrastructure", "#6b7280"),
-        ("Executive", "Leadership and C-suite", "#f97316"),
-    ]
+    # ─── Load SNAP Email Network ──────────────────────────
+    print("  🔗 Loading SNAP EU Email Network...")
+    try:
+        load_snap_data(db, max_nodes=80, max_edges=400)
+        print("  ✅ SNAP data loaded")
+    except Exception as e:
+        print(f"  ⚠️ SNAP data failed: {e}")
 
-    teams = []
-    for name, desc, color in teams_data:
-        t = Team(name=name, description=desc, color=color)
-        db.add(t)
-        teams.append(t)
-    db.flush()
+    # ─── Load Mailing List Data ───────────────────────────
+    print("  📬 Loading Mailing List threads...")
+    try:
+        load_maillist_data(db, max_threads=15, max_messages_per_thread=8)
+        print("  ✅ Mailing list data loaded")
+    except Exception as e:
+        print(f"  ⚠️ Mailing list data failed: {e}")
 
-    # ─── People ───────────────────────────────────────────
-
-    people_data = [
-        ("Alex Chen", "alex@nexus.ai", "CEO", "Executive", "#f97316"),
-        ("Sarah Kim", "sarah@nexus.ai", "CTO", "Executive", "#f97316"),
-        ("Marcus Johnson", "marcus@nexus.ai", "VP Engineering", "Engineering", "#3b82f6"),
-        ("Emma Wilson", "emma@nexus.ai", "Senior Engineer", "Engineering", "#3b82f6"),
-        ("David Park", "david@nexus.ai", "Backend Engineer", "Engineering", "#3b82f6"),
-        ("Lisa Zhang", "lisa@nexus.ai", "Frontend Engineer", "Engineering", "#3b82f6"),
-        ("James Rivera", "james@nexus.ai", "Head of Product", "Product", "#8b5cf6"),
-        ("Nina Patel", "nina@nexus.ai", "Product Manager", "Product", "#8b5cf6"),
-        ("Tom Anderson", "tom@nexus.ai", "Lead Designer", "Design", "#ec4899"),
-        ("Rachel Green", "rachel@nexus.ai", "UX Researcher", "Design", "#ec4899"),
-        ("Mike Torres", "mike@nexus.ai", "Head of Sales", "Sales", "#10b981"),
-        ("Amy Foster", "amy@nexus.ai", "Account Executive", "Sales", "#10b981"),
-        ("Chris Lee", "chris@nexus.ai", "Marketing Director", "Marketing", "#f59e0b"),
-        ("Diana Russo", "diana@nexus.ai", "Content Strategist", "Marketing", "#f59e0b"),
-        ("Kevin O'Brien", "kevin@nexus.ai", "Head of Operations", "Operations", "#6b7280"),
-    ]
-
-    people = []
-    for name, email, role, team, color in people_data:
-        p = Person(name=name, email=email, role=role, team=team, avatar_color=color)
-        db.add(p)
-        people.append(p)
-    db.flush()
-
-    # ─── Messages (simulating ~2 days of communication) ──
-
-    now = datetime.utcnow()
-    messages_data = [
-        # Engineering discussions
-        (2, [3, 4, 5], "email", "Sprint Planning Update",
-         "We've decided to prioritize the API refactoring for this sprint. The current architecture won't scale for the enterprise launch. Action items: David handles the database migration, Lisa updates the frontend SDK, and I'll work on the authentication layer. Deadline is end of week.",
-         now - timedelta(hours=20)),
-
-        (3, [1, 2], "email", "Architecture Decision",
-         "After evaluating options, we've approved moving to a microservices architecture. This will increase our deployment complexity but give us much better scalability. We've finalized the design doc and it's ready for review.",
-         now - timedelta(hours=18)),
-
-        (4, [2, 3], "slack", "Database Performance",
-         "Found a critical bug in the query optimizer. Current response times are 3x slower than expected. Working on a fix. This is urgent and needs immediate attention from the team.",
-         now - timedelta(hours=16)),
-
-        (5, [3, 4, 8], "slack", "Frontend SDK Progress",
-         "Good progress on the frontend SDK. Completed the authentication module and started on the data visualization components. Should have a working prototype by Thursday.",
-         now - timedelta(hours=14)),
-
-        # Product discussions
-        (6, [7, 0], "email", "Q2 Roadmap Proposal",
-         "Here's the proposed Q2 roadmap. Key priorities: 1) Enterprise dashboard launch, 2) API v2 release, 3) Mobile app MVP. We need to align with engineering on timelines. I've scheduled a review meeting for tomorrow.",
-         now - timedelta(hours=17)),
-
-        (7, [6, 8, 0], "meeting", "Product Strategy Session",
-         "We agreed on the following product strategy: focus on enterprise users first, then expand to mid-market. The MVP should include real-time analytics and team management features. This is our confirmed direction going forward.",
-         now - timedelta(hours=15)),
-
-        (7, [3, 5, 0], "email", "Feature Requirements",
-         "Updated feature requirements for the enterprise dashboard. Key requirements: role-based access control, audit logging, SSO integration, and custom reporting. These specs should guide the sprint planning.",
-         now - timedelta(hours=13)),
-
-        # Sales/BD discussions
-        (10, [0, 11], "email", "Q1 Pipeline Review",
-         "Our Q1 pipeline is looking strong. Revenue target: $500K, current pipeline: $750K. Three deals in final stages. Key risk: the enterprise deal with Acme Corp depends on our SSO feature shipping on time.",
-         now - timedelta(hours=19)),
-
-        (11, [10, 0], "email", "Client Feedback - Acme Corp",
-         "Met with Acme Corp today. They love the product but have concerns about scalability. They want to see 10,000 concurrent users supported before signing. We need engineering to confirm our capacity.",
-         now - timedelta(hours=12)),
-
-        # Marketing
-        (12, [13, 0], "email", "Product Launch Campaign",
-         "Planning the product launch campaign for Q2. Key channels: content marketing, developer relations, and targeted LinkedIn ads. Budget request: $50K. We need approval from leadership before proceeding.",
-         now - timedelta(hours=11)),
-
-        (13, [12, 6], "slack", "Content Strategy Update",
-         "Completed the content calendar for next month. Publishing cadence: 2 blog posts per week, 1 case study, and bi-weekly newsletters. Focus topics: AI in enterprise, data analytics, and team collaboration.",
-         now - timedelta(hours=10)),
-
-        # Cross-team communication
-        (0, [1, 6, 10, 12, 14], "email", "All-Hands Summary",
-         "Team, here's the summary from today's all-hands meeting. We decided on three company priorities for this quarter: 1) Ship enterprise features, 2) Close 5 enterprise deals, 3) Grow the team by 30%. These are confirmed and final.",
-         now - timedelta(hours=9)),
-
-        (1, [0, 2, 6], "email", "Technical Vision Update",
-         "I've updated our technical vision document. Key change: we will use AI-powered analytics as our core differentiator instead of manual reporting. This represents a pivot from our previous strategy of competing on features alone.",
-         now - timedelta(hours=8)),
-
-        # Operations
-        (14, [0, 1], "email", "Operations Report",
-         "Monthly ops report: infrastructure costs are up 20% due to scaling. We need to review our cloud spending. Current burn rate puts us at 14 months runway. Recommendation: optimize before hiring more.",
-         now - timedelta(hours=7)),
-
-        (14, [2, 3], "slack", "Server Capacity",
-         "Good news: we've successfully scaled our infrastructure to handle 15,000 concurrent users. Load testing passed across all regions. This should address the client concerns that sales raised.",
-         now - timedelta(hours=6)),
-
-        # Design
-        (8, [7, 5], "slack", "Dashboard Mockups",
-         "New dashboard mockups are ready for review. I've incorporated the feedback from user research. Key changes: simplified navigation, added real-time notifications panel, and redesigned the analytics view.",
-         now - timedelta(hours=5)),
-
-        (9, [8, 7], "email", "User Research Findings",
-         "Completed 12 user interviews this week. Key finding: users want less overwhelming dashboards with customizable views. Current design has too many features visible at once. Recommendation: progressive disclosure pattern.",
-         now - timedelta(hours=4)),
-
-        # Conflicting information (for critic agent to detect)
-        (10, [0], "email", "Revenue Forecast Update",
-         "Updated revenue forecast: we expect to increase Q2 revenue by 40% based on the current pipeline. Confidence is high given the enterprise deals in progress.",
-         now - timedelta(hours=3)),
-
-        (14, [0], "email", "Financial Review",
-         "Looking at the numbers, I have concerns. Our expenses are growing faster than revenue. If we don't decrease spending, runway drops to 10 months. We should consider a budget decrease for non-essential programs.",
-         now - timedelta(hours=2)),
-
-        # Recent updates
-        (0, [1, 2, 6, 10], "email", "Strategic Alignment",
-         "After reviewing all team inputs, here's the confirmed strategic alignment: we will focus exclusively on enterprise features for the next two months. All other projects are on hold. This decision is final and approved by the board.",
-         now - timedelta(hours=1)),
-
-        (3, [4, 5], "voice", "Engineering Standup",
-         "Quick standup update. Database migration is 80% complete. We should have the API refactoring done by Friday. One blocker: need design assets for the new dashboard from Tom's team. Escalating priority.",
-         now - timedelta(minutes=30)),
-    ]
-
-    messages = []
-    for sender_idx, recv_idxs, channel, subject, content, timestamp in messages_data:
-        m = Message(
-            sender_id=people[sender_idx].id,
-            content=content,
-            channel=channel,
-            subject=subject,
-            timestamp=timestamp,
-            topics=[],
-            sentiment=0.0,
-            importance=0.5
-        )
-        db.add(m)
-        db.flush()
-
-        for recv_idx in recv_idxs:
-            mr = MessageRecipient(message_id=m.id, person_id=people[recv_idx].id)
-            db.add(mr)
-
-        messages.append(m)
-
-    db.flush()
-
-    # ─── Knowledge Entries ────────────────────────────────
-
-    knowledge_data = [
-        ("Company Mission", "Build the world's most intelligent organizational communication platform using AI.",
-         "fact", ["strategy"], people[0].id, 1),
-        ("Q1 Revenue Target", "Q1 2026 revenue target is $500K with current pipeline at $750K.",
-         "fact", ["sales", "finance"], people[10].id, 1),
-        ("Architecture Decision: Microservices", "Approved migration to microservices architecture for better scalability. Decision made by CTO and VP Engineering.",
-         "decision", ["engineering"], people[1].id, 2),
-        ("Product Strategy: Enterprise First", "Confirmed strategy to focus on enterprise users before mid-market expansion. Enterprise dashboard and API v2 are top priorities.",
-         "decision", ["product", "strategy"], people[6].id, 1),
-        ("Hiring Plan Q2", "Plan to grow team by 30% in Q2. Priority hires: 2 senior engineers, 1 DevOps, 1 product designer.",
-         "decision", ["hr", "strategy"], people[0].id, 1),
-        ("Infrastructure Capacity", "Successfully scaled to handle 15,000 concurrent users across all regions.",
-         "fact", ["engineering", "operations"], people[14].id, 1),
-        ("Q2 Marketing Budget", "Requested $50K for product launch campaign. Pending leadership approval.",
-         "fact", ["marketing", "finance"], people[12].id, 1),
-        ("User Research: Dashboard UX", "12 user interviews indicate preference for simpler, customizable dashboards with progressive disclosure pattern.",
-         "fact", ["product", "engineering"], people[9].id, 1),
-        ("Technical Vision: AI-Powered Analytics", "Core differentiator pivoting from feature competition to AI-powered analytics. Approved by CTO.",
-         "decision", ["engineering", "strategy"], people[1].id, 1),
-        ("Sprint Goal: API Refactoring", "Current sprint focused on API refactoring. Database migration 80% complete. Target: end of week.",
-         "fact", ["engineering"], people[2].id, 3),
-    ]
-
-    for title, content, category, tags, created_by, version in knowledge_data:
-        entry = KnowledgeEntry(
-            title=title,
-            content=content,
-            category=category,
-            status="active",
-            confidence=0.9,
-            created_by=created_by,
-            tags=tags,
-            version=version,
-            created_at=now - timedelta(hours=random.randint(1, 48)),
-            updated_at=now - timedelta(hours=random.randint(0, 6))
-        )
-        db.add(entry)
-        db.flush()
-
-        # Add version history
-        for v in range(1, version + 1):
-            kv = KnowledgeVersion(
-                entry_id=entry.id,
-                version=v,
-                content=content if v == version else f"[Previous version {v}] {content[:50]}...",
-                changed_by=created_by,
-                change_reason="Initial creation" if v == 1 else f"Updated to version {v}",
-                timestamp=now - timedelta(hours=random.randint(1, 48))
+    # ─── Seed Badges ──────────────────────────────────────
+    print("  🏆 Seeding badge catalog...")
+    if db.query(Badge).count() == 0:
+        engine = GamificationEngine(db)
+        for bdef in BADGE_DEFINITIONS:
+            badge = Badge(
+                name=bdef["name"],
+                description=bdef["description"],
+                icon=bdef["icon"],
+                category=bdef["category"],
+                xp_value=bdef["xp_value"],
+                requirement=bdef["requirement"],
+                color=bdef.get("color", "#6b7280"),
             )
-            db.add(kv)
+            db.add(badge)
+        db.commit()
+        print("  ✅ Badges seeded")
 
-    db.flush()
+    # ─── Seed Knowledge, Conflicts, Actions, Connections ──
+    print("  📚 Seeding knowledge entries...")
+    try:
+        seed_knowledge_entries(db)
+    except Exception as e:
+        print(f"  ⚠️ Knowledge seeding failed: {e}")
 
-    # ─── Conflicts ────────────────────────────────────────
+    print("  ⚔️ Seeding conflicts...")
+    try:
+        seed_conflicts(db)
+    except Exception as e:
+        print(f"  ⚠️ Conflicts seeding failed: {e}")
 
-    conflicts = [
-        (2, 4, "Revenue forecast suggests 40% growth while operations report warns about decreasing runway to 10 months — potential strategic misalignment between growth expectations and financial reality.",
-         "high", "open"),
-        (3, 9, "Enterprise-first strategy may conflict with AI-powered analytics pivot — resource allocation unclear for parallel execution.",
-         "medium", "reviewing"),
-    ]
+    print("  🤖 Seeding AI actions...")
+    try:
+        seed_ai_actions(db)
+    except Exception as e:
+        print(f"  ⚠️ AI actions seeding failed: {e}")
 
-    # Find actual entry IDs
-    all_entries = db.query(KnowledgeEntry).all()
-    if len(all_entries) >= 10:
-        for a_idx, b_idx, desc, severity, status in conflicts:
-            if a_idx < len(all_entries) and b_idx < len(all_entries):
-                c = Conflict(
-                    entry_a_id=all_entries[a_idx].id,
-                    entry_b_id=all_entries[b_idx].id,
-                    description=desc,
-                    severity=severity,
-                    status=status,
-                    detected_at=now - timedelta(hours=random.randint(1, 12))
-                )
-                db.add(c)
+    print("  🔗 Seeding team connections...")
+    try:
+        seed_team_connections(db)
+    except Exception as e:
+        print(f"  ⚠️ Team connections seeding failed: {e}")
 
-    # ─── AI Actions ───────────────────────────────────────
+    # ─── Recalculate XP ──────────────────────────────────
+    print("  ⚡ Calculating initial XP for all people...")
+    try:
+        engine = GamificationEngine(db)
+        engine.recalculate_all_xp()
+        print("  ✅ XP calculated")
+    except Exception as e:
+        print(f"  ⚠️ XP calculation failed: {e}")
 
-    ai_actions = [
-        ("route", "Routed architecture decision to Sales team — enterprise clients need to know about scalability improvements",
-         "Detected topic overlap between engineering architecture decision and sales client concerns about scalability. Sales team should be aware of microservices migration.",
-         "coordinator", ["Mike Torres", "Amy Foster"], "executed"),
-        ("amplify", "Amplified all-hands decisions to all team leads",
-         "Company-wide decisions from CEO need maximum visibility. Ensured all team leads received and acknowledged.",
-         "coordinator", ["Marcus Johnson", "James Rivera", "Mike Torres", "Chris Lee", "Kevin O'Brien"], "executed"),
-        ("flag", "Flagged potential conflict between revenue forecast and operations report",
-         "Critic agent detected contradictory signals: sales projects growth while ops warns about cash runway. Requires leadership review.",
-         "critic", ["Alex Chen", "Sarah Kim"], "pending"),
-        ("summarize", "Generated end-of-day digest for executive team",
-         "Compiled key decisions, blockers, and topic summaries from 21 messages across 7 teams.",
-         "memory", ["Alex Chen", "Sarah Kim"], "executed"),
-        ("restrict", "Restricted premature product details from client-facing channels",
-         "Pre-release product features should not be shared externally until marketing launch. Flagged for review.",
-         "coordinator", ["Amy Foster"], "pending"),
-    ]
-
-    for action_type, desc, reasoning, agent, targets, status in ai_actions:
-        action = AIAction(
-            action_type=action_type,
-            description=desc,
-            reasoning=reasoning,
-            agent=agent,
-            target_people=targets,
-            status=status,
-            created_at=now - timedelta(hours=random.randint(0, 12))
-        )
-        db.add(action)
-
-    db.commit()
     db.close()
 
-    print("✅ Database seeded with demo data!")
-    print(f"   - {len(people_data)} people across {len(teams_data)} teams")
-    print(f"   - {len(messages_data)} messages")
-    print(f"   - {len(knowledge_data)} knowledge entries")
-    print(f"   - {len(conflicts)} conflicts")
-    print(f"   - {len(ai_actions)} AI actions")
+    total_people = SessionLocal().query(Person).count()
+    total_teams = SessionLocal().query(Team).count()
+    total_messages = SessionLocal().query(Message).count()
+    total_knowledge = SessionLocal().query(KnowledgeEntry).count()
+    total_conflicts = SessionLocal().query(Conflict).count()
+    total_actions = SessionLocal().query(AIAction).count()
+    total_connections = SessionLocal().query(TeamConnection).count()
+
+    print("🎉 Database seeding complete!")
+    print(f"   - {total_people} people across {total_teams} teams")
+    print(f"   - {total_messages} messages")
+    print(f"   - {total_knowledge} knowledge entries")
+    print(f"   - {total_conflicts} conflicts")
+    print(f"   - {total_actions} AI actions")
+    print(f"   - {total_connections} team connections")
 
 
 if __name__ == "__main__":

@@ -18,7 +18,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 import type {
   Person, TeamInfo, Message, KnowledgeEntry, KnowledgeVersion,
   Conflict, AIAction, GraphData, DailyDigest, AskResponse,
-  AnalyticsOverview, CommunicationFlow, StakeholderInfo
+  AnalyticsOverview, CommunicationFlow, StakeholderInfo,
+  ChiefDecision, EmailLogEntry, BadgeInfo, LeaderboardEntry,
+  TeamLeaderboardEntry, TeamConnection, DatasetMetaInfo
 } from '../types';
 
 export const api = {
@@ -139,4 +141,55 @@ export const api = {
   // Process all
   processAll: () =>
     request<{ processed: number }>('/process-all', { method: 'POST' }),
+
+  // ─── Chief Agent ──────────────────────────────────────────
+  getChiefDashboard: () => request<Record<string, unknown>>('/chief/dashboard'),
+
+  getChiefSituation: () => request<Record<string, unknown>>('/chief/situation'),
+
+  chiefDecide: (data: { title: string; description: string; category: string; severity: string }) =>
+    request<Record<string, unknown>>('/chief/decide', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  chiefEmail: (data: { subject: string; body: string; from_addr: string }) =>
+    request<Record<string, unknown>>('/chief/email', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  chiefHealthCheck: () =>
+    request<Record<string, unknown>>('/chief/health-check', { method: 'POST' }),
+
+  getChiefDecisions: (status?: string) =>
+    request<ChiefDecision[]>(status ? `/chief/decisions?status=${status}` : '/chief/decisions'),
+
+  // ─── Gamification ─────────────────────────────────────────
+  getLeaderboard: (period?: string, limit?: number) => {
+    const params = new URLSearchParams();
+    if (period) params.set('period', period);
+    if (limit) params.set('limit', String(limit));
+    return request<LeaderboardEntry[]>(`/gamification/leaderboard?${params}`);
+  },
+
+  getTeamLeaderboard: () => request<TeamLeaderboardEntry[]>('/gamification/team-leaderboard'),
+
+  getBadges: () => request<BadgeInfo[]>('/gamification/badges'),
+
+  getPersonGamification: (id: number) =>
+    request<Record<string, unknown>>(`/gamification/person/${id}/stats`),
+
+  recalculateXP: () =>
+    request<Record<string, unknown>>('/gamification/recalculate', { method: 'POST' }),
+
+  // ─── Email Logs ───────────────────────────────────────────
+  getEmailLogs: (limit?: number) =>
+    request<EmailLogEntry[]>(`/email-logs?limit=${limit || 50}`),
+
+  // ─── Team Connections ─────────────────────────────────────
+  getTeamConnections: () => request<TeamConnection[]>('/team-connections'),
+
+  // ─── Datasets ─────────────────────────────────────────────
+  getDatasets: () => request<DatasetMetaInfo[]>('/datasets'),
 };

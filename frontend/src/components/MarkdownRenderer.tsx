@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 /**
- * Lightweight Markdown renderer — no external dependencies.
+ * Lightweight Markdown renderer - no external dependencies.
  * Supports: headings, bold, italic, inline code, code blocks,
  * unordered/ordered lists, blockquotes, horizontal rules, links, line breaks.
  */
@@ -14,13 +14,12 @@ interface MarkdownRendererProps {
 // Inline markdown: bold, italic, inline code, links
 function renderInline(text: string): (string | JSX.Element)[] {
   const parts: (string | JSX.Element)[] = [];
-  // Pattern order matters — code first, then bold, italic, links
+  // Pattern order matters - code first, then bold, italic, links
   const regex = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|(__[^_]+__)|(_[^_]+_)|(\[([^\]]+)\]\(([^)]+)\))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
   while ((match = regex.exec(text)) !== null) {
-    // Push text before the match
     if (match.index > lastIndex) {
       parts.push(text.slice(lastIndex, match.index));
     }
@@ -29,26 +28,22 @@ function renderInline(text: string): (string | JSX.Element)[] {
     const key = `${match.index}`;
 
     if (full.startsWith('`')) {
-      // Inline code
       parts.push(
-        <code key={key} className="px-1.5 py-0.5 rounded bg-gray-800 text-indigo-300 text-xs font-mono">
+        <code key={key} className="px-1.5 py-0.5 rounded bg-slate-100 text-emerald-700 text-xs font-mono">
           {full.slice(1, -1)}
         </code>
       );
     } else if (full.startsWith('**') || full.startsWith('__')) {
-      // Bold
       const inner = full.startsWith('**') ? full.slice(2, -2) : full.slice(2, -2);
-      parts.push(<strong key={key} className="font-semibold text-white">{inner}</strong>);
+      parts.push(<strong key={key} className="font-semibold text-slate-900">{inner}</strong>);
     } else if (full.startsWith('*') || full.startsWith('_')) {
-      // Italic
       const inner = full.slice(1, -1);
-      parts.push(<em key={key} className="italic text-gray-200">{inner}</em>);
+      parts.push(<em key={key} className="italic text-slate-600">{inner}</em>);
     } else if (full.startsWith('[')) {
-      // Link
       const linkText = match[7];
       const href = match[8];
       parts.push(
-        <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="text-indigo-400 hover:text-indigo-300 underline">
+        <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:text-emerald-600 underline">
           {linkText}
         </a>
       );
@@ -66,8 +61,8 @@ function renderInline(text: string): (string | JSX.Element)[] {
 
 interface Block {
   type: 'heading' | 'code-block' | 'blockquote' | 'ul' | 'ol' | 'hr' | 'paragraph';
-  level?: number; // heading level
-  lang?: string;  // code block language
+  level?: number;
+  lang?: string;
   lines: string[];
 }
 
@@ -79,7 +74,6 @@ function parseBlocks(content: string): Block[] {
   while (i < rawLines.length) {
     const line = rawLines[i];
 
-    // Code block (``` ... ```)
     if (line.trimStart().startsWith('```')) {
       const lang = line.trimStart().slice(3).trim();
       const codeLines: string[] = [];
@@ -88,12 +82,11 @@ function parseBlocks(content: string): Block[] {
         codeLines.push(rawLines[i]);
         i++;
       }
-      i++; // skip closing ```
+      i++;
       blocks.push({ type: 'code-block', lang, lines: codeLines });
       continue;
     }
 
-    // Heading (# ... ######)
     const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
     if (headingMatch) {
       blocks.push({ type: 'heading', level: headingMatch[1].length, lines: [headingMatch[2]] });
@@ -101,14 +94,12 @@ function parseBlocks(content: string): Block[] {
       continue;
     }
 
-    // Horizontal rule
     if (/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line.trim())) {
       blocks.push({ type: 'hr', lines: [] });
       i++;
       continue;
     }
 
-    // Blockquote
     if (line.trimStart().startsWith('> ')) {
       const quoteLines: string[] = [];
       while (i < rawLines.length && rawLines[i].trimStart().startsWith('> ')) {
@@ -119,7 +110,6 @@ function parseBlocks(content: string): Block[] {
       continue;
     }
 
-    // Unordered list
     if (/^\s*[-*+]\s+/.test(line)) {
       const listLines: string[] = [];
       while (i < rawLines.length && /^\s*[-*+]\s+/.test(rawLines[i])) {
@@ -130,7 +120,6 @@ function parseBlocks(content: string): Block[] {
       continue;
     }
 
-    // Ordered list
     if (/^\s*\d+[.)]\s+/.test(line)) {
       const listLines: string[] = [];
       while (i < rawLines.length && /^\s*\d+[.)]\s+/.test(rawLines[i])) {
@@ -141,13 +130,11 @@ function parseBlocks(content: string): Block[] {
       continue;
     }
 
-    // Empty line — skip
     if (line.trim() === '') {
       i++;
       continue;
     }
 
-    // Paragraph — collect consecutive non-special lines
     const paraLines: string[] = [];
     while (
       i < rawLines.length &&
@@ -176,12 +163,12 @@ function renderBlock(block: Block, index: number): JSX.Element {
       const text = block.lines[0];
       const Tag = (`h${block.level}` as keyof JSX.IntrinsicElements);
       const sizes: Record<number, string> = {
-        1: 'text-xl font-bold text-white mt-4 mb-2',
-        2: 'text-lg font-semibold text-white mt-3 mb-2',
-        3: 'text-base font-semibold text-gray-200 mt-3 mb-1',
-        4: 'text-sm font-semibold text-gray-300 mt-2 mb-1',
-        5: 'text-xs font-semibold text-gray-400 mt-2 mb-1',
-        6: 'text-xs font-medium text-gray-500 mt-1 mb-1',
+        1: 'text-2xl font-display text-slate-900 mt-4 mb-2',
+        2: 'text-xl font-semibold text-slate-900 mt-3 mb-2',
+        3: 'text-lg font-semibold text-slate-800 mt-3 mb-1',
+        4: 'text-base font-semibold text-slate-700 mt-2 mb-1',
+        5: 'text-sm font-semibold text-slate-600 mt-2 mb-1',
+        6: 'text-xs font-semibold text-slate-500 mt-1 mb-1',
       };
       return (
         <Tag key={index} className={sizes[block.level ?? 3]}>
@@ -192,8 +179,8 @@ function renderBlock(block: Block, index: number): JSX.Element {
 
     case 'code-block':
       return (
-        <pre key={index} className="rounded-lg bg-gray-900 border border-gray-800 p-3 my-2 overflow-x-auto">
-          <code className="text-xs font-mono text-green-300 leading-relaxed">
+        <pre key={index} className="rounded-lg bg-slate-900 border border-slate-800 p-3 my-2 overflow-x-auto">
+          <code className="text-xs font-mono text-emerald-200 leading-relaxed">
             {block.lines.join('\n')}
           </code>
         </pre>
@@ -201,7 +188,7 @@ function renderBlock(block: Block, index: number): JSX.Element {
 
     case 'blockquote':
       return (
-        <blockquote key={index} className="border-l-2 border-indigo-500 pl-3 my-2 text-gray-400 italic text-sm">
+        <blockquote key={index} className="border-l-2 border-emerald-400 pl-3 my-2 text-slate-600 italic text-sm">
           {block.lines.map((line, i) => (
             <p key={i}>{renderInline(line)}</p>
           ))}
@@ -212,7 +199,7 @@ function renderBlock(block: Block, index: number): JSX.Element {
       return (
         <ul key={index} className="list-disc list-inside my-2 space-y-1 text-sm">
           {block.lines.map((line, i) => (
-            <li key={i} className="text-gray-300">{renderInline(line)}</li>
+            <li key={i} className="text-slate-700">{renderInline(line)}</li>
           ))}
         </ul>
       );
@@ -221,17 +208,17 @@ function renderBlock(block: Block, index: number): JSX.Element {
       return (
         <ol key={index} className="list-decimal list-inside my-2 space-y-1 text-sm">
           {block.lines.map((line, i) => (
-            <li key={i} className="text-gray-300">{renderInline(line)}</li>
+            <li key={i} className="text-slate-700">{renderInline(line)}</li>
           ))}
         </ol>
       );
 
     case 'hr':
-      return <hr key={index} className="my-3 border-gray-700" />;
+      return <hr key={index} className="my-3 border-slate-200" />;
 
     case 'paragraph':
       return (
-        <p key={index} className="text-sm leading-relaxed my-1">
+        <p key={index} className="text-sm leading-relaxed my-1 text-slate-700">
           {renderInline(block.lines.join(' '))}
         </p>
       );

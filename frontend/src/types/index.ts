@@ -7,6 +7,11 @@ export interface Person {
   role: string;
   team: string;
   avatar_color: string;
+  xp: number;
+  level: number;
+  streak_days: number;
+  badges: string[];
+  data_source: string;
   created_at: string;
 }
 
@@ -84,7 +89,6 @@ export interface GraphNode {
   size: number;
   color: string;
   metadata: Record<string, unknown>;
-  // D3 simulation properties
   x?: number;
   y?: number;
   fx?: number | null;
@@ -161,6 +165,86 @@ export interface CommunicationFlow {
   total_internal: number;
 }
 
+// ─── New Types ─────────────────────────────────────────────
+
+export interface ChiefDecision {
+  id: number;
+  title: string;
+  description: string;
+  category: string;
+  severity: string;
+  status: string;
+  requires_ceo_approval: boolean;
+  ceo_notified: boolean;
+  ceo_response: string | null;
+  auto_actions_taken: string | null;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface EmailLogEntry {
+  id: number;
+  direction: string;
+  from_addr: string;
+  to_addr: string;
+  subject: string;
+  body: string;
+  status: string;
+  missing_fields: string | null;
+  stat_request_type: string | null;
+  created_at: string;
+}
+
+export interface BadgeInfo {
+  id: number;
+  name: string;
+  description: string;
+  icon: string;
+  category: string;
+  xp_value: number;
+  requirement: string;
+  color: string;
+}
+
+export interface LeaderboardEntry {
+  person_id: number;
+  name: string;
+  team: string;
+  role: string;
+  xp: number;
+  level: number;
+  streak_days: number;
+  badges: string[];
+  rank: number;
+}
+
+export interface TeamLeaderboardEntry {
+  team: string;
+  total_xp: number;
+  avg_xp: number;
+  member_count: number;
+  top_contributor: string;
+}
+
+export interface TeamConnection {
+  id: number;
+  source_team: string;
+  target_team: string;
+  connection_type: string;
+  strength: number;
+  message_count: number;
+  last_updated: string;
+}
+
+export interface DatasetMetaInfo {
+  id: number;
+  name: string;
+  source: string;
+  loaded_at: string;
+  record_count: number;
+  description: string;
+}
+
 export type ViewType =
   | 'dashboard'
   | 'graph'
@@ -168,4 +252,7 @@ export type ViewType =
   | 'knowledge'
   | 'flow'
   | 'conflicts'
-  | 'assistant';
+  | 'assistant'
+  | 'gamification'
+  | 'email-log'
+  | 'team-connections';

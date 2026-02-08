@@ -20,6 +20,11 @@ class PersonOut(BaseModel):
     team: str
     avatar_color: str
     created_at: datetime
+    xp: int = 0
+    level: int = 1
+    streak_days: int = 0
+    badges: list = []
+    data_source: str = "manual"
     class Config:
         from_attributes = True
 
@@ -163,3 +168,117 @@ class AskResponse(BaseModel):
     related_people: List[str] = []
     confidence: float = 0.0
     agent_reasoning: List[dict] = []
+
+
+# ─── Chief Agent Schemas ──────────────────────────────────
+
+class ChiefDecisionOut(BaseModel):
+    id: int
+    title: str
+    description: str
+    category: str
+    severity: str
+    status: str
+    requires_ceo_approval: bool
+    ceo_notified: bool = False
+    ceo_response: Optional[str] = None
+    auto_actions_taken: list = []
+    created_at: datetime
+    resolved_at: Optional[datetime] = None
+    class Config:
+        from_attributes = True
+
+class ChiefDecisionCreate(BaseModel):
+    title: str
+    description: str
+    category: str = "operational"
+    severity: str = "medium"
+    related_knowledge_ids: List[int] = []
+    related_conflict_ids: List[int] = []
+
+class CEOEmailRequest(BaseModel):
+    content: str
+    from_addr: Optional[str] = None
+
+
+# ─── Email Schemas ────────────────────────────────────────
+
+class EmailLogOut(BaseModel):
+    id: int
+    direction: str
+    from_addr: str
+    to_addr: str
+    subject: str
+    body: str
+    status: str
+    missing_fields: list = []
+    stat_request_type: Optional[str] = None
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+
+# ─── Gamification Schemas ─────────────────────────────────
+
+class BadgeOut(BaseModel):
+    id: int
+    name: str
+    description: str
+    icon: str
+    category: str
+    xp_value: int
+    requirement: str
+    color: str
+    class Config:
+        from_attributes = True
+
+class LeaderboardEntry(BaseModel):
+    rank: int
+    person_id: int
+    name: str
+    team: str
+    role: str
+    xp: int
+    level: int
+    streak_days: int
+    badges: list
+    badge_count: int
+    messages_sent: int
+    knowledge_created: int
+    avatar_color: str
+
+class TeamLeaderboardEntry(BaseModel):
+    rank: int
+    team: str
+    color: str
+    member_count: int
+    total_xp: int
+    avg_level: float
+    total_badges: int
+    avg_xp: int
+
+
+# ─── Team Connection Schemas ─────────────────────────────
+
+class TeamConnectionOut(BaseModel):
+    id: int
+    source_team: str
+    target_team: str
+    connection_type: str
+    strength: float
+    message_count: int
+    description: str
+    class Config:
+        from_attributes = True
+
+
+# ─── Dataset Schemas ──────────────────────────────────────
+
+class DatasetMetaOut(BaseModel):
+    id: int
+    name: str
+    loaded_at: datetime
+    record_count: int
+    description: str
+    class Config:
+        from_attributes = True
